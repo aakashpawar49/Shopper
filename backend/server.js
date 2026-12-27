@@ -1,6 +1,8 @@
 // Load environment variables before any other module reads process.env
 require("dotenv").config();
 
+const fs = require("fs");
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -38,8 +40,16 @@ const app = express();
 app.set("query parser", "simple");
 
 // Security headers. The API is called from another origin (the frontend), so
-// allow cross-origin reads of its responses.
-app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+// allow cross-origin reads of its responses. When this server also serves the
+// built frontend, the page it sends shows product photos from other hosts
+// (Cloudinary, the seed catalogue's picsum.photos), so images may come from any
+// https address; scripts stay limited to this origin.
+app.use(
+    helmet({
+        crossOriginResourcePolicy: { policy: "cross-origin" },
+        contentSecurityPolicy: { directives: { "img-src": ["'self'", "data:", "blob:", "https:"] } },
+    })
+);
 app.use(compression());
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
@@ -49,9 +59,21 @@ const PORT = process.env.PORT || 3000;
 // Connect to MongoDB
 connectDB();
 
-app.get("/", (req, res) => {
-    res.send("Welcome to Shopper API");
-});
+// Single-server deployment (e.g. Render): when the frontend has been built, this
+// server sends it too, so the store and its API share one address.
+const frontendDist = path.join(__dirname, "../frontend/dist");
+const frontendIndex = path.join(frontendDist, "index.html");
+const hasFrontendBuild = fs.existsSync(frontendIndex);
+
+if (hasFrontendBuild) {
+    // Vite puts a content hash in every file name under /assets, so those never change
+    app.use("/assets", express.static(path.join(frontendDist, "assets"), { immutable: true, maxAge: "1y" }));
+    app.use(express.static(frontendDist));
+} else {
+    app.get("/", (req, res) => {
+        res.send("Welcome to Shopper API");
+    });
+}
 
 // API Routes
 app.use("/api/users", userRoutes);
@@ -67,6 +89,15 @@ app.use("/api/payment", paymentRoute);
 app.use("/api/admin/users", adminRoutes);
 app.use("/api/admin/products", productAdminRoutes);
 app.use("/api/admin/orders", adminOrderRoutes);
+
+// Every other page address belongs to the frontend's router (/collections/all,
+// /product/:id, /admin ...): send the app and let it decide. Unknown /api paths
+// still get the JSON 404 below.
+if (hasFrontendBuild) {
+    app.get(/^(?!\/api(\/|$)).*/, (req, res) => {
+        res.sendFile(frontendIndex);
+    });
+}
 
 // Unknown routes and errors (must come after all routes)
 app.use(notFound);

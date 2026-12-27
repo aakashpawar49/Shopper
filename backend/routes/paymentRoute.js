@@ -46,7 +46,8 @@ router.post('/stripe/create-checkout-session', async (req, res) => {
         };
       });
 
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+      // On Render the store is served from this service's own address when FRONTEND_URL is not set
+      const frontendUrl = process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
 
       const session = await getStripe().checkout.sessions.create({
         payment_method_types: ['card'],

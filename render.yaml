@@ -1,0 +1,35 @@
+# Render Blueprint: one web service runs the API and serves the built storefront from the same address.
+# In Render: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: shopper-store
+    runtime: node
+    # Closest Render region to India
+    region: singapore
+    plan: free
+    # Render builds with NODE_ENV=production, which would skip Vite (a dev dependency) without --include=dev.
+    # VITE_BACKEND_URL is set empty for the build, so the storefront calls the address it is served from.
+    buildCommand: npm ci --prefix backend && npm ci --include=dev --prefix frontend && VITE_BACKEND_URL= npm run build --prefix frontend
+    startCommand: node backend/server.js
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      # MongoDB Atlas connection string; allow 0.0.0.0/0 under Atlas > Network Access, the free plan has no fixed address
+      - key: MONGO_URI
+        sync: false
+      # Render generates a random secret on first deploy
+      - key: JWT_SECRET
+        generateValue: true
+      # Product photo uploads in the admin panel
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_SECRET_KEY
+        sync: false
+      # Card checkout (sk_test_... in test mode)
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      # FRONTEND_URL is not needed: Stripe sends shoppers back to this service's own address (RENDER_EXTERNAL_URL).
