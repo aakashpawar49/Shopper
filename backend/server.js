@@ -64,6 +64,9 @@ connectDB();
 const frontendDist = path.join(__dirname, "../frontend/dist");
 const frontendIndex = path.join(frontendDist, "index.html");
 const hasFrontendBuild = fs.existsSync(frontendIndex);
+// Read once at startup: the page fallback below then answers from memory, with no
+// disk access per request for a flood of requests to lean on
+const frontendHtml = hasFrontendBuild ? fs.readFileSync(frontendIndex, "utf8") : null;
 
 if (hasFrontendBuild) {
     // Vite puts a content hash in every file name under /assets, so those never change
@@ -95,7 +98,8 @@ app.use("/api/admin/orders", adminOrderRoutes);
 // still get the JSON 404 below.
 if (hasFrontendBuild) {
     app.get(/^(?!\/api(\/|$)).*/, (req, res) => {
-        res.sendFile(frontendIndex);
+        // no-cache: browsers check back, so a new deploy's page (and its new asset names) shows at once
+        res.set("Cache-Control", "no-cache").type("html").send(frontendHtml);
     });
 }
 
