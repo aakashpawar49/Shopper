@@ -5,7 +5,8 @@ import App from './App.jsx'
 import store from './redux/store'
 import { fetchCart } from './redux/slices/cartSlice'
 
-if (!import.meta.env.VITE_BACKEND_URL) {
+// In a production build an empty value is deliberate: the backend serves this app and the API from one address
+if (import.meta.env.DEV && !import.meta.env.VITE_BACKEND_URL) {
   console.error(
     'VITE_BACKEND_URL is not set, so API requests will fail. Copy frontend/.env.example to frontend/.env and restart the dev server.'
   )
